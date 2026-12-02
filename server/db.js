@@ -15,6 +15,9 @@ const collections = [
 
 let mongoDb = null;
 let persistenceQueue = Promise.resolve();
+// Track documents this process has loaded or persisted. A full-table sync must
+// never delete documents created by another process after this process started.
+const knownIdsByTable = new Map(collections.map((table) => [table, new Set()]));
 
 function docId(row, table) {
   return row.id || `${row.mission_id}:${row.request_id}`;
@@ -28,6 +31,7 @@ async function connectMongoAndHydrate() {
   const insertionOrder = collections;
   for (const table of insertionOrder) {
     const docs = await mongoDb.collection(table).find({}).toArray();
+    knownIdsByTable.set(table, new Set(docs.map((doc) => String(docId(doc, table)))));
     if (!docs.length) continue;
     const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((column) => column.name);
     const insert = db.prepare(`INSERT OR REPLACE INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`);
@@ -74,10 +78,11 @@ function persistAll() {
           return { replaceOne: { filter: { _id: document._id }, replacement: document, upsert: true } };
         });
         await collection.bulkWrite(writes, { ordered: true });
-        await collection.deleteMany({ _id: { $nin: ids } });
-      } else {
-        await collection.deleteMany({});
       }
+      const currentIds = new Set(ids.map(String));
+      const removedIds = [...knownIdsByTable.get(table)].filter((id) => !currentIds.has(id));
+      if (removedIds.length) await collection.deleteMany({ _id: { $in: removedIds } });
+      knownIdsByTable.set(table, currentIds);
     }
   });
   return persistenceQueue;

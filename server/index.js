@@ -25,6 +25,7 @@ app.use(optionalAuth);
 // Persist every write request to MongoDB before returning its response.
 app.use((req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  if (req.path === '/api/auth/login' || req.path === '/api/auth/logout') return next();
   const sendJson = res.json.bind(res);
   res.json = (body) => persistAll()
     .then(() => sendJson(body))
