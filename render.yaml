@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: flood-rescue-platform
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4001
+      - key: TRUST_PROXY
+        value: "true"
+      - key: JWT_SECRET
+        sync: false   # You will set this manually in Render dashboard
+      - key: MONGO_URI
+        sync: false   # You will set this manually in Render dashboard

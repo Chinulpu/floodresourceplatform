@@ -5,6 +5,9 @@
   "description": "Flood rescue resource optimization platform with geographic clustering and deployment recommendations",
   "type": "commonjs",
   "main": "server/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "concurrently -k -n API,WEB -c yellow,cyan \"node server/index.js\" \"vite --host 0.0.0.0\"",
     "server": "node server/index.js",
@@ -15,6 +18,7 @@
     "mail:test": "node server/mail-test.js"
   },
   "dependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.1.1",
     "concurrently": "^10.0.7",
@@ -32,10 +36,7 @@
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.18.5",
     "recharts": "^3.11.1",
+    "vite": "^8.3.8",
     "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^6.3.0",
-    "vite": "^8.3.8"
   }
 }
