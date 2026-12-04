@@ -24,6 +24,7 @@ import {
 import { api } from '../../api';
 import { DemandMap, MapKey } from '../../components/MapViews';
 import {
+  DemoBadge,
   EmptyState,
   ErrorState,
   MissionPill,
@@ -152,6 +153,7 @@ export default function MapPage() {
         </div>
         <div className="map-header-actions">
           <span className="map-live-pill"><span className="live-dot" /> Live · {formatTime(mapData.generatedAt)}</span>
+          <DemoBadge />
           <button className="btn btn-dark-outline" onClick={load}><RefreshCw size={15} /> Refresh</button>
           <Link to="/ops/optimize" className="btn btn-primary"><Sparkles size={16} /> Optimize deployment</Link>
         </div>
@@ -273,6 +275,7 @@ export default function MapPage() {
                 <div className="map-request-tags">
                   <SeverityPill severity={selectedRequest.severity} />
                   <StatusPill status={selectedRequest.status} />
+                  {selectedRequest.isDemo && <DemoBadge />}
                 </div>
                 <h3>{TYPE_SHORT[selectedRequest.emergencyType] || selectedRequest.emergencyType}</h3>
                 <div className="map-request-facts">

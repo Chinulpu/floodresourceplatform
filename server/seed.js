@@ -679,7 +679,80 @@ function seedDatabase({ reset = false, force = false } = {}) {
      WHERE request_id IN (SELECT id FROM rescue_requests WHERE is_demo = 1)`,
   ).run();
 
+  // Close a few older requests so the dashboard shows a realistic completion
+  // rate instead of an all-open queue.
+  const closedRequests = db
+    .prepare("SELECT id FROM rescue_requests WHERE status = 'Verified' ORDER BY created_at ASC LIMIT 4")
+    .all();
+  closedRequests.forEach((row, index) => {
+    const closedAt = ago(35 + index * 25);
+    db.prepare("UPDATE rescue_requests SET status = 'Closed', updated_at = ? WHERE id = ?").run(closedAt, row.id);
+    db.prepare(`
+      INSERT INTO request_status_history
+        (id, request_id, status, note, changed_by_type, changed_by, created_at, is_demo)
+      VALUES (?, ?, 'Rescued', 'Team reached the household and moved the family to a relief camp.', 'Operator', 'Ananya Iyer', ?, 1)
+    `).run(uid('hist_'), row.id, closedAt);
+    db.prepare(`
+      INSERT INTO request_status_history
+        (id, request_id, status, note, changed_by_type, changed_by, created_at, is_demo)
+      VALUES (?, ?, 'Closed', 'Family confirmed safe at the camp. Request closed.', 'Operator', 'Ananya Iyer', ?, 1)
+    `).run(uid('hist_'), row.id, closedAt);
+  });
+
+  // Early-warning feed shown on the public site.
+  const insertAlert = db.prepare(`
+    INSERT INTO alerts (id, title, level, region, message, action, source, starts_at, ends_at, is_active, created_at, is_demo)
+    VALUES (?, ?, ?, ?, ?, ?, 'State Disaster Management Authority', ?, NULL, 1, ?, 1)
+  `);
+  [
+    ['DEMO DATA · Brahmaputra above danger mark at Guwahati', 'Severe', 'Assam · Kamrup & Barpeta',
+      'River level is 1.4 m above the danger mark after 36 hours of rain. Low-lying wards are already under water.',
+      'Move to the nearest relief camp now. Avoid the GS Road underpass and do not drive through moving water.', 90],
+    ['DEMO DATA · Embankment seepage near Patna', 'Warning', 'Bihar · Patna & Saran',
+      'Seepage reported along the Gandak embankment. Engineers are on site and evacuation is being prepared.',
+      'Keep documents, medicines and drinking water packed. Listen for announcements from the ward officer.', 240],
+    ['DEMO DATA · Embankment breach in Howrah', 'Warning', 'West Bengal · Howrah',
+      'A breach has been reported in two wards. Boats are operating in the affected area.',
+      'Call 112 if water is rising in your home. Do not enter flooded lanes on foot.', 360],
+    ['DEMO DATA · Heavy rainfall forecast', 'Watch', 'Kerala · Ernakulam & Alappuzha',
+      'The weather office forecasts 120–160 mm of rain over the next 48 hours with strong coastal winds.',
+      'Charge phones, store drinking water and avoid riverbanks and beaches.', 720],
+  ].forEach(([title, level, region, message, action, minutesAgo]) => {
+    insertAlert.run(uid('alrt_'), title, level, region, message, action, ago(minutesAgo), ago(minutesAgo));
+  });
+
+  const insertSafety = db.prepare(`
+    INSERT INTO safety_checks (id, full_name, phone, latitude, longitude, location_label, status, note, reference, created_at, is_demo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `);
+  [
+    ['Rohan Mehta', '+919810000101', 26.156, 91.735, 'Zoo Road, Guwahati', 'safe', 'Moved to a relief camp with family.', 45],
+    ['Neha Verma', '+919810000105', 26.147, 91.762, 'Chandmari, Guwahati', 'evacuating', 'Leaving by boat with two children.', 18],
+    ['Imran Qureshi', '+919810000107', 25.608, 85.141, 'Kankarbagh, Patna', 'safe', 'Upper floor, water not rising.', 140],
+    ['Lakshmi Menon', '+919810000109', 9.978, 76.291, 'Vyttila, Kochi', 'need_help', 'Power out, elderly mother needs medicine.', 12],
+  ].forEach(([name, phone, lat, lng, label, status, note, minutesAgo]) => {
+    insertSafety.run(uid('safe_'), name, phone, lat, lng, label, status, note, uniqueCode(db, 'safety_checks', 'reference', 'SF', 6), ago(minutesAgo));
+  });
+
+  // Two seeded requests represent reports filed without an account. They stay
+  // trackable with the demo PIN 482913 and can be claimed from the portal.
+  const guestRequests = db
+    .prepare('SELECT id, status FROM rescue_requests ORDER BY created_at ASC LIMIT 2')
+    .all();
+  for (const row of guestRequests) {
+    db.prepare(
+      'UPDATE rescue_requests SET citizen_id = NULL, is_guest = 1, access_pin = ? WHERE id = ?',
+    ).run('482913', row.id);
+    db.prepare(`
+      INSERT INTO request_status_history
+        (id, request_id, status, note, changed_by_type, changed_by, created_at, is_demo)
+      VALUES (?, ?, ?, 'Reported without an account. Access PIN issued for tracking.', 'System', 'FloodRescue', ?, 1)
+    `).run(uid('hist_'), row.id, row.status, nowIso());
+  }
+
   const counts = {
+    alerts: db.prepare('SELECT COUNT(*) AS c FROM alerts').get().c,
+    safeCheckins: db.prepare('SELECT COUNT(*) AS c FROM safety_checks').get().c,
     requests: db.prepare('SELECT COUNT(*) AS c FROM rescue_requests').get().c,
     clusters: db.prepare('SELECT COUNT(*) AS c FROM emergency_clusters').get().c,
     teams: db.prepare('SELECT COUNT(*) AS c FROM rescue_teams').get().c,
@@ -694,6 +767,7 @@ function printSummary(counts) {
   console.log('\nFlood Rescue Optimization Platform · DEMO DATA seeded');
   console.log(`  Requests: ${counts.requests} | Clusters: ${counts.clusters} | Isolated: ${counts.isolated}`);
   console.log(`  Teams: ${counts.teams} | Missions: ${counts.missions}`);
+  console.log(`  Alerts: ${counts.alerts} | Safety check-ins: ${counts.safeCheckins}`);
   console.log('\nDemo credentials');
   console.log('  Citizen  : rohan@demo.local / demo1234');
   console.log('  Operator : ops@floodrescue.gov / demo1234');

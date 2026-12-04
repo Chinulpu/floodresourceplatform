@@ -210,12 +210,10 @@ function buildRecommendation(target, rank, reserved = {}) {
 
   const critical = requests.filter((r) => r.severity === 'Critical').length;
   const medical = requests.filter((r) => r.emergency_type === 'Medical emergency').length;
-  const sosCount = requests.filter((r) => r.priority === 'Urgent').length;
   const vulnerable = required.vulnerableRequests;
   const parts = [
     `Priority score ${priority.score}/100 (${priority.band}). ${requests.length} request${requests.length > 1 ? 's' : ''} affecting ${totalPeople} people, including ${critical} critical and ${medical} medical emergenc${medical === 1 ? 'y' : 'ies'}.`,
   ];
-  if (sosCount) parts.push(`SOS fast track: ${sosCount} urgent SOS request${sosCount === 1 ? '' : 's'} in this target; this proposal is ranked ahead of non-SOS demand for operator review.`);
   if (team) {
     parts.push(
       `${team.name} is the best available fit at ${teamMatch.distanceKm} km, with capacity for ${team.capacity} people${team.capacity >= totalPeople ? '' : ' (capacity shortfall)'}.`,
@@ -268,7 +266,6 @@ function buildRecommendation(target, rank, reserved = {}) {
     unmet,
     canApprove,
     requestCount: requests.length,
-    sosCount,
     criticalCount: critical,
     medicalCount: medical,
     team: team ? camelizeRow(team) : null,
@@ -304,8 +301,6 @@ function generateRecommendations() {
   const prelim = targets.map((target) => buildRecommendation(target, 0)).filter(Boolean);
   prelim.sort(
     (a, b) =>
-      Number(b.sosCount > 0) - Number(a.sosCount > 0) ||
-      b.sosCount - a.sosCount ||
       b.score - a.score ||
       b.criticalCount - a.criticalCount ||
       b.predictedPeople - a.predictedPeople,
@@ -397,16 +392,7 @@ function listRecommendations() {
       `SELECT rec.*, t.name AS team_name, t.capacity AS team_capacity, t.status AS team_status,
               v.name AS vehicle_name, v.type AS vehicle_type, v.status AS vehicle_status,
               rc.name AS center_name, c.cluster_code, c.name AS cluster_name,
-              r.request_code, r.location_label AS request_location,
-              CASE
-                WHEN rec.target_type = 'cluster' THEN (
-                  SELECT COUNT(*) FROM rescue_requests sr
-                  WHERE sr.cluster_id = rec.cluster_id AND sr.priority = 'Urgent'
-                    AND sr.status IN ('Submitted','Verified','Clustered')
-                )
-                WHEN r.priority = 'Urgent' AND r.status IN ('Submitted','Verified','Clustered') THEN 1
-                ELSE 0
-              END AS sos_count
+              r.request_code, r.location_label AS request_location
        FROM recommendations rec
        LEFT JOIN rescue_teams t ON t.id = rec.recommended_team_id
        LEFT JOIN vehicles v ON v.id = rec.recommended_vehicle_id

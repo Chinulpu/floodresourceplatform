@@ -2,10 +2,22 @@ import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { Brand } from './components/UI';
+import WaterCursor from './components/WaterCursor';
+import PublicLayout from './components/PublicSite';
 import CitizenLayout from './layouts/CitizenLayout';
 import OperatorLayout from './layouts/OperatorLayout';
-import Landing from './pages/Landing';
-import { CitizenLogin, CitizenRegister, OperatorLogin } from './pages/AuthPages';
+import Home from './pages/public/Home';
+import Track from './pages/public/Track';
+import LiveMapPage from './pages/public/LiveMapPage';
+import AnalyticsPage from './pages/public/AnalyticsPage';
+import ResourcesPage from './pages/public/ResourcesPage';
+import AboutPage from './pages/public/AboutPage';
+import { LoginPage, RegisterPage } from './pages/public/AuthUnified';
+import AlertsPage from './pages/public/AlertsPage';
+import SheltersPage from './pages/public/SheltersPage';
+import PreparePage from './pages/public/PreparePage';
+import SafePage from './pages/public/SafePage';
+import { OperatorLogin } from './pages/AuthPages';
 import PortalHome from './pages/citizen/PortalHome';
 import MyRequests from './pages/citizen/MyRequests';
 import NewRequest from './pages/citizen/NewRequest';
@@ -18,6 +30,7 @@ import Clusters from './pages/operator/Clusters';
 import Optimize from './pages/operator/Optimize';
 import Missions from './pages/operator/Missions';
 import Resources from './pages/operator/Resources';
+import OperatorAnalytics from './pages/operator/Analytics';
 
 function BootScreen() {
   return (
@@ -46,11 +59,31 @@ function RequireKind({ kind, children }) {
 export default function App() {
   return (
     <>
-    <Routes>
-      <Route path="/" element={<Landing />} />
+      <WaterCursor />
+      <Routes>
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/track" element={<Track />} />
+        <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/shelters" element={<SheltersPage />} />
+        <Route path="/prepare" element={<PreparePage />} />
+        <Route path="/safe" element={<SafePage />} />
+        <Route path="/resources" element={<ResourcesPage />} />
+        <Route path="/live-map" element={<LiveMapPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        {/* The operator gate wears the public site's first page: same nav, hero
+            photo and sky treatment, with the sign-in card inside it. */}
+        <Route path="/ops/login" element={<OperatorLogin />} />
+      </Route>
 
-      <Route path="/portal/login" element={<CitizenLogin />} />
-      <Route path="/portal/register" element={<CitizenRegister />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
+      {/* Legacy citizen auth URLs now use the unified email + password page
+          (which includes demo verification), so there is one registration flow. */}
+      <Route path="/portal/login" element={<LoginPage />} />
+      <Route path="/portal/register" element={<RegisterPage />} />
       <Route
         path="/portal"
         element={
@@ -66,7 +99,6 @@ export default function App() {
         <Route path="notifications" element={<Notifications />} />
       </Route>
 
-      <Route path="/ops/login" element={<OperatorLogin />} />
       <Route
         path="/ops"
         element={
@@ -76,6 +108,7 @@ export default function App() {
         }
       >
         <Route index element={<Dashboard />} />
+        <Route path="analytics" element={<OperatorAnalytics />} />
         <Route path="map" element={<MapPage />} />
         <Route path="requests" element={<Requests />} />
         <Route path="clusters" element={<Clusters />} />
@@ -85,7 +118,7 @@ export default function App() {
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
     </>
   );
 }

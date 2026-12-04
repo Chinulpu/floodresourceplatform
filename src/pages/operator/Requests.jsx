@@ -26,6 +26,7 @@ import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import { MiniLocationMap } from '../../components/MapViews';
 import {
+  DemoBadge,
   Drawer,
   EmptyState,
   ErrorState,
@@ -60,16 +61,13 @@ const TYPE_OPTIONS = [
   'Other emergency',
 ];
 
-const EMPTY_FILTERS = { q: '', status: 'all', severity: 'all', type: 'all', clusterId: '', priority: 'all' };
+const EMPTY_FILTERS = { q: '', status: 'all', severity: 'all', type: 'all', clusterId: '' };
 
 export default function Requests() {
   const [requests, setRequests] = useState(null);
   const [error, setError] = useState('');
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [filters, setFilters] = useState(() => ({
-    ...EMPTY_FILTERS,
-    priority: searchParams.get('priority') || 'all',
-  }));
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -290,6 +288,7 @@ export default function Requests() {
         <div className="header-live-line">
           <span className="live-badge"><span /> LIVE QUEUE</span>
           <span>Search and filter across all citizen requests</span>
+          <DemoBadge />
         </div>
       </PageHeader>
 
@@ -305,9 +304,6 @@ export default function Requests() {
         </button>
         <button className={filters.status === 'Rescue In Progress' ? 'active' : ''} onClick={() => setFilters((current) => ({ ...current, status: 'Rescue In Progress' }))}>
           <span>Rescue in progress</span><strong>{formatNumber(requests.filter((r) => r.status === 'Rescue In Progress').length)}</strong>
-        </button>
-        <button className={filters.priority === 'Urgent' ? 'active sos-filter-chip' : 'sos-filter-chip'} onClick={() => setFilters((current) => ({ ...current, priority: current.priority === 'Urgent' ? 'all' : 'Urgent', status: 'all' }))}>
-          <span>SOS fast lane</span><strong>{formatNumber(requests.filter((r) => r.priority === 'Urgent' && !['Rescued', 'Closed', 'Rejected'].includes(r.status)).length)}</strong>
         </button>
       </div>
 
@@ -370,7 +366,7 @@ export default function Requests() {
                       <td>
                         <div className="table-request-code">
                           <b>{request.requestCode}</b>
-                          <span>{request.priority === 'Urgent' && <i className="sos-mini">SOS</i>}</span>
+                          <span>{request.isDemo && <DemoBadge />}{request.priority === 'Urgent' && <i className="sos-mini">SOS</i>}</span>
                         </div>
                       </td>
                       <td><div className="table-cell-stack"><b>{request.citizenName}</b><span>{request.contactNumber}</span></div></td>
@@ -441,6 +437,7 @@ export default function Requests() {
               <StatusPill status={detail.request.status} />
               <SeverityPill severity={detail.request.severity} />
               {detail.request.priority === 'Urgent' && <span className="sos-tag">SOS priority</span>}
+              {detail.request.isDemo && <DemoBadge />}
             </div>
 
             {detail.cluster && (
@@ -578,7 +575,7 @@ export default function Requests() {
           ))}
         </div>
         <label className="field-label">Operational group name <small>optional</small></label>
-        <input className="ops-input" value={mergeName} onChange={(event) => setMergeName(event.target.value)} placeholder="Name this joint rescue operation" />
+        <input className="ops-input" value={mergeName} onChange={(event) => setMergeName(event.target.value)} placeholder="e.g. Kurla joint rescue operation" />
         {!mergeableSelected && <p className="form-inline-error"><AlertTriangle size={14} /> One or more selected requests are already assigned or closed.</p>}
       </Modal>
 

@@ -10,10 +10,11 @@
     "server": "node server/index.js",
     "build": "vite build",
     "start": "node server/index.js",
-    "operator:create": "node server/create-operator.js"
+    "operator:create": "node server/create-operator.js",
+    "demo:seed": "node server/seed-mongo.js",
+    "mail:test": "node server/mail-test.js"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "^6.3.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.1.1",
     "concurrently": "^10.0.7",
@@ -25,11 +26,16 @@
     "lucide-react": "^1.72.0",
     "mongoose": "^9.12.1",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.18.5",
-    "vite": "^8.3.8",
+    "recharts": "^3.11.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.3.8"
   }
 }

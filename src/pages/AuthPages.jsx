@@ -51,37 +51,73 @@ export function OperatorLogin() {
   };
 
   return (
-    <div className="ops-login-page">
-      <div className="ops-login-visual">
-        <div className="login-grid-overlay" />
-        <div className="login-visual-top">
-          <Brand light />
-          <ThemeToggle />
-          <span className="login-system-badge"><span className="live-dot" /> Emergency operations online</span>
-        </div>
-        <div className="login-visual-copy">
-          <span className="eyebrow light">India flood response · incident command</span>
-          <h1>Turn scattered cries for help into coordinated rescue.</h1>
-          <p>
-            Cluster live rescue demand, rank emergency zones, and deploy the right teams, boats and
-            supplies with operator-approved recommendations.
-          </p>
-          <div className="login-visual-stats">
-            <div><strong>DBSCAN</strong><span>Geospatial clustering</span></div>
-            <div><strong>Haversine</strong><span>Distance model</span></div>
-            <div><strong>Human-led</strong><span>Approval required</span></div>
-          </div>
-        </div>
-        <p className="login-visual-foot">FloodGrid decision support · Not a substitute for emergency dispatch protocol</p>
-      </div>
+    <div className="ops-gate">
+      <section className="hero ops-gate-hero">
+        <div className="hero-photo" aria-hidden="true" />
+        <div className="hero-shade" aria-hidden="true" />
+        <div className="hero-caustics" aria-hidden="true" />
+        <div className="hero-inner">
+          <div className="ops-gate-grid">
+            <div className="hero-copy">
+              <span className="hero-kicker">Authorized personnel · incident command</span>
+              <h1>
+                Turn scattered cries for help into <span className="accent">coordinated rescue</span>.
+              </h1>
+              <p className="hero-lede">
+                Cluster live rescue demand, rank emergency zones, and deploy the right teams, boats
+                and supplies with operator-approved recommendations.
+              </p>
+              <div className="ops-gate-points">
+                <div><strong>DBSCAN</strong><span>Geospatial clustering</span></div>
+                <div><strong>Haversine</strong><span>Distance model</span></div>
+                <div><strong>Human-led</strong><span>Approval required</span></div>
+              </div>
+              <p className="ops-gate-foot">FloodGrid decision support · Not a substitute for emergency dispatch protocol</p>
+            </div>
 
-      <div className="ops-login-form-side">
-        <div className="ops-login-form-wrap">
-          <div className="login-mobile-brand"><Brand /><span>Operator access</span></div>
-          <span className="eyebrow">Authorized personnel</span>
-          <h2>Operator sign in</h2>
-          <p className="login-sub">Access the rescue coordination and resource optimization workspace.</p>
-          <p className="auth-switch">First operator? Create an account with <code>npm run operator:create</code> in the project terminal.</p>
+            <div className="ops-gate-card">
+              <span className="pub-eyebrow">Operator access</span>
+              <h2>Operator sign in</h2>
+              <p className="login-sub">Access the rescue coordination and resource optimization workspace.</p>
+              <p className="auth-switch">First operator? Create an account with <code>npm run operator:create</code> in the project terminal.</p>
+
+              <div className="ops-demo">
+            <strong>Demo operator access</strong>
+            <span>
+              <code>ops@floodrescue.gov</code> · <code>demo1234</code>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('ops@floodrescue.gov');
+                setPassword('demo1234');
+                setError('');
+              }}
+            >
+              <ShieldCheck size={13} /> Fill demo credentials
+            </button>
+            <button
+              type="button"
+              className="ops-demo-go"
+              disabled={loading}
+              onClick={async () => {
+                setEmail('ops@floodrescue.gov');
+                setPassword('demo1234');
+                setError('');
+                setLoading(true);
+                try {
+                  await login('operator', 'ops@floodrescue.gov', 'demo1234');
+                  navigate('/ops');
+                } catch (err) {
+                  setError(err.message);
+                } finally {
+                  setLoading(false);
+                }
+              }}
+            >
+              <ShieldCheck size={13} /> Open demo command centre
+            </button>
+          </div>
 
           {error && (
             <div className="form-alert">
@@ -127,12 +163,14 @@ export function OperatorLogin() {
             </button>
           </form>
 
-          <div className="login-links">
-            <Link to="/portal/login"><LifeBuoy size={14} /> Citizen portal sign in</Link>
-            <Link to="/">Back to public site</Link>
+              <div className="login-links">
+                <Link to="/portal/login"><LifeBuoy size={14} /> Citizen portal sign in</Link>
+                <Link to="/">Back to public site</Link>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -230,7 +268,7 @@ export function CitizenLogin() {
             </button>
           </form>
           <p className="auth-switch">New here? <Link to="/portal/register">Create a citizen account</Link></p>
-          <p className="auth-emergency-note"><AlertTriangle size={14} /> If there is immediate danger to life, contact your local emergency services.</p>
+          <p className="auth-emergency-note"><AlertTriangle size={14} /> If there is immediate danger to life, call <strong>999</strong> now.</p>
         </section>
       </div>
     </div>
@@ -286,7 +324,7 @@ export function CitizenRegister() {
           <div className="auth-quote">
             <Waves size={22} />
             <p>“Register once. Request help when you need it. Track the response in real time.”</p>
-            <span>FloodGrid response coordination</span>
+            <span>FloodGrid · India demonstration</span>
           </div>
         </section>
 

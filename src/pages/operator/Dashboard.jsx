@@ -12,7 +12,6 @@ import {
   Radio,
   Route,
   ShieldCheck,
-  Siren,
   Sparkles,
   Target,
   Users,
@@ -21,6 +20,7 @@ import {
 import { api, subscribeEvents } from '../../api';
 import { DemandMap, MapKey } from '../../components/MapViews';
 import {
+  DemoBadge,
   ErrorState,
   MissionPill,
   PageHeader,
@@ -72,7 +72,7 @@ export default function Dashboard() {
   if (error) return <div className="ops-page"><ErrorState message={error} onRetry={load} dark /></div>;
   if (!dashboard || !mapData) return <PageLoader label="Loading incident command overview" />;
 
-  const { stats, clusters, recentRequests, recentMissions, activeSosRequests = [], teams, severityBreakdown, statusBreakdown } = dashboard;
+  const { stats, clusters, recentRequests, recentMissions, teams, severityBreakdown, statusBreakdown } = dashboard;
   const activeMission = recentMissions.find((mission) => !['Completed', 'Cancelled'].includes(mission.status));
   const maxSeverity = Math.max(1, ...severityBreakdown.map((row) => row.count));
   const statusTotal = statusBreakdown.reduce((sum, row) => sum + row.count, 0) || 1;
@@ -94,6 +94,8 @@ export default function Dashboard() {
           <span className="live-badge"><span /> LIVE</span>
           <span>Last sync {formatTime(mapData.generatedAt)}</span>
           <span className="header-divider-dot" />
+          <DemoBadge />
+          <span>All operational records are simulated</span>
         </div>
       </PageHeader>
 
@@ -104,28 +106,6 @@ export default function Dashboard() {
         <StatCard label="Active missions" value={formatNumber(stats.activeMissions)} detail={`${stats.availableTeams} of ${stats.totalTeams} teams ready`} icon={Route} tone="blue" />
         <StatCard label="People rescued" value={formatNumber(stats.rescuedPeople)} detail="Confirmed mission completions" icon={ShieldCheck} tone="mint" />
         <StatCard label="Shelter occupancy" value={`${Math.round((stats.shelterOccupancy / stats.shelterCapacity) * 100)}%`} detail={`${formatNumber(stats.shelterOccupancy)} / ${formatNumber(stats.shelterCapacity)} places`} icon={Package} tone="violet" />
-      </section>
-
-      <section className="ops-card sos-fast-lane-card">
-        <div className="ops-card-head">
-          <div>
-            <span className="card-kicker"><Siren size={13} /> Emergency response</span>
-            <h2>SOS fast lane <span>{formatNumber(stats.sosPending || 0)} awaiting action</span></h2>
-          </div>
-          <Link to="/ops/requests?priority=Urgent" className="btn btn-emergency btn-sm">Open SOS queue <ArrowRight size={14} /></Link>
-        </div>
-        {activeSosRequests.length ? (
-          <div className="sos-fast-lane-list">
-            {activeSosRequests.map((request) => (
-              <button key={request.id} onClick={() => navigate(`/ops/requests?request=${request.id}`)}>
-                <span className="sos-fast-lane-icon"><Siren size={16} /></span>
-                <span className="sos-fast-lane-detail"><strong>{request.requestCode} · {request.citizenName}</strong><small>{request.locationLabel} · {formatNumber(request.peopleCount)} people · {relativeTime(request.createdAt)}</small></span>
-                <StatusPill status={request.status} size="sm" />
-                <ArrowRight size={15} />
-              </button>
-            ))}
-          </div>
-        ) : <p className="sos-fast-lane-empty">No unassigned SOS requests right now. New SOS alerts will appear here.</p>}
       </section>
 
       <div className="dashboard-grid dashboard-grid-main">

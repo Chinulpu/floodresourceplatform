@@ -27,6 +27,7 @@ import { api, subscribeEvents } from '../../api';
 import { MiniLocationMap } from '../../components/MapViews';
 import {
   CopyButton,
+  DemoBadge,
   EmptyState,
   PageLoader,
   ProgressBar,
@@ -115,6 +116,7 @@ export default function CitizenRequestDetail() {
             <span className="mono-code large">{request.requestCode}</span>
             {request.priority === 'Urgent' && <span className="sos-tag">SOS</span>}
             <StatusPill status={request.status} />
+            {request.isDemo && <DemoBadge />}
           </div>
           <h1>{TYPE_SHORT[request.emergencyType] || request.emergencyType}</h1>
           <div className="tracking-submeta">
@@ -135,7 +137,7 @@ export default function CitizenRequestDetail() {
       {rejected && (
         <div className="request-rejected-banner">
           <AlertTriangle size={21} />
-          <div><strong>This request was rejected by operations</strong><p>If you are still in danger, contact local emergency services or submit a new request with updated information.</p></div>
+          <div><strong>This request was rejected by operations</strong><p>If you are still in danger, call <a href="tel:999">999</a> or submit a new request with updated information.</p></div>
         </div>
       )}
 
@@ -316,7 +318,7 @@ export default function CitizenRequestDetail() {
               <li>Do not walk or drive through floodwater.</li>
               <li>Signal rescuers with a torch or bright cloth.</li>
             </ul>
-            <p className="muted-copy">If you are in immediate danger, contact your local emergency services.</p>
+            <a href="tel:999" className="btn btn-emergency-outline btn-sm"><Phone size={14} /> Call 999 if in immediate danger</a>
           </section>
         </aside>
       </div>

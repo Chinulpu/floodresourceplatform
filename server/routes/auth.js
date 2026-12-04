@@ -9,6 +9,8 @@ const {
   requireAuth,
   optionalAuth,
 } = require('../lib/auth');
+const { issueOtp, checkOtp, OTP_TTL_SECONDS } = require('../lib/otp');
+const { sendOtpEmail, isMailConfigured, maskEmail } = require('../lib/mailer');
 
 const router = express.Router();
 
@@ -17,6 +19,7 @@ const registerSchema = z.object({
   email: z.string().trim().email().max(160),
   phone: z.string().trim().min(7).max(30),
   password: z.string().min(8).max(200),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit verification code.'),
 });
 
 const loginSchema = z.object({
@@ -25,13 +28,66 @@ const loginSchema = z.object({
   role: z.enum(['citizen', 'operator']).default('citizen'),
 });
 
+// Email verification. When SMTP is configured (see server/lib/mailer.js) the
+// code is sent to the inbox and never returned in the response. Without it the
+// code comes back in the response so the demo still works on a fresh checkout.
+// DEMO_OTP=true forces the on-screen code even when SMTP is configured.
+// Requesting again while a code is still valid resends the same code.
+router.post('/otp/request', async (req, res) => {
+  const parsed = z.object({ email: z.string().trim().email() }).safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
+
+  const email = parsed.data.email.toLowerCase();
+  const { code, expiresInSeconds } = issueOtp(email);
+  const demoForced = process.env.DEMO_OTP === 'true';
+
+  if (!demoForced && isMailConfigured()) {
+    try {
+      await sendOtpEmail(email, code, Math.round(OTP_TTL_SECONDS / 60));
+      return res.json({
+        delivered: true,
+        demo: false,
+        email: maskEmail(email),
+        message: `Verification code sent to ${maskEmail(email)}. Check the inbox and the spam folder.`,
+        expiresInSeconds,
+      });
+    } catch (error) {
+      console.error('Verification email failed:', error.message);
+      return res.status(502).json({
+        error: 'The verification email could not be sent. Check SMTP_USER / SMTP_PASS in .env, or set DEMO_OTP=true to show the code on screen.',
+      });
+    }
+  }
+
+  res.json({
+    delivered: false,
+    demo: true,
+    message: 'Email delivery is not configured, so the demo code is shown here.',
+    code,
+    expiresInSeconds,
+  });
+});
+
 router.post('/register', (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: 'Please check the registration details.', details: parsed.error.flatten() });
   }
-  const { fullName, email, phone, password } = parsed.data;
+  const { fullName, email, phone, password, otp } = parsed.data;
   const normalizedEmail = email.toLowerCase();
+
+  const otpStatus = checkOtp(normalizedEmail, otp);
+  if (otpStatus !== 'ok') {
+    return res.status(400).json({
+      error:
+        otpStatus === 'missing'
+          ? 'Request a code first: continue and enter the 6 digits sent to your inbox.'
+          : otpStatus === 'expired'
+            ? 'That code has expired after too many wrong attempts. Press “Resend code” for a fresh one.'
+            : 'That code does not match. Use the latest code — pressing “Resend code” again sends the same code while it is still valid.',
+      details: { otp: otpStatus },
+    });
+  }
   const exists = db.prepare('SELECT id FROM citizens WHERE lower(email) = ?').get(normalizedEmail);
   if (exists) return res.status(409).json({ error: 'An account with this email already exists.' });
 

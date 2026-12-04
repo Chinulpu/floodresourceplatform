@@ -1,0 +1,87 @@
+/* --------------------------------------------------------------------------
+   FloodRescue · Living water layer
+   The animated brand mark and the ambient cursor ripples.
+   -------------------------------------------------------------------------- */
+
+/* Flowing logo.
+   Each tide band scrolls exactly one wave period (-20 units), on its own
+   duration, so the loop never shows a seam. The Y offset lives on the parent
+   <g> so these transforms only ever control the horizontal drift; the whole
+   water body also bobs a fraction of a unit to break the mechanical feel. */
+.brand-glyph {
+  display: block;
+  overflow: visible;
+}
+
+.brand-water {
+  animation: brand-bob 5.4s ease-in-out infinite;
+}
+
+.brand-wave {
+  animation: brand-flow 9s linear infinite;
+  will-change: transform;
+}
+
+.brand-wave-mid {
+  animation-duration: 6.4s;
+}
+
+.brand-wave-front {
+  animation-duration: 4.7s;
+  animation-direction: reverse;
+}
+
+.brand-glint {
+  animation: brand-glint 6.5s ease-in-out infinite;
+}
+
+@keyframes brand-flow {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-20px);
+  }
+}
+
+@keyframes brand-bob {
+  0%,
+  100% {
+    transform: translateY(0.55px);
+  }
+  50% {
+    transform: translateY(-0.75px);
+  }
+}
+
+@keyframes brand-glint {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Ambient cursor ripple field */
+.water-cursor {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-water,
+  .brand-wave,
+  .brand-glint {
+    animation: none;
+  }
+
+  .water-cursor {
+    display: none;
+  }
+}

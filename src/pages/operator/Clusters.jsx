@@ -24,6 +24,7 @@ import {
 import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import {
+  DemoBadge,
   EmptyState,
   ErrorState,
   MissionPill,
@@ -187,6 +188,8 @@ export default function Clusters() {
         <div className="header-live-line">
           <span className="live-badge"><span /> DBSCAN ENGINE</span>
           <span>Configurable radius and minimum points</span>
+          <DemoBadge />
+          <span>All operational data is simulated</span>
         </div>
       </PageHeader>
 
@@ -320,6 +323,7 @@ export default function Clusters() {
                       <span className={`cluster-method ${cluster.clusteringMethod === 'Manual merge' ? 'manual' : ''}`}>
                         {cluster.clusteringMethod || 'DBSCAN'}
                       </span>
+                      {cluster.isDemo && <DemoBadge />}
                     </div>
                   </div>
                   <div className="cluster-detail-score">

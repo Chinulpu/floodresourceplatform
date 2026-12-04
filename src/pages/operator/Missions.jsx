@@ -28,6 +28,7 @@ import {
 import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import {
+  DemoBadge,
   Drawer,
   EmptyState,
   ErrorState,
@@ -213,6 +214,8 @@ export default function Missions() {
         <div className="header-live-line">
           <span className="live-badge"><span /> LIVE OPERATIONS</span>
           <span>Status updates notify citizens in real time</span>
+          <DemoBadge />
+          <span>All missions are simulated</span>
         </div>
       </PageHeader>
 
@@ -340,6 +343,7 @@ export default function Missions() {
               <span className={`mission-live-chip ${detailLive ? 'live' : ''}`}>
                 <span /> {detailLive ? 'Active operation' : detail.status}
               </span>
+              {detail.isDemo && <DemoBadge />}
             </div>
 
             <div className="mission-summary-banner">

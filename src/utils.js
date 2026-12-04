@@ -169,8 +169,29 @@ export function formatSkills(value, limit = 2) {
     .join(' · ');
 }
 
+export const KNOWN_AREAS = [
+  { name: 'Bharalumukh', city: 'Guwahati', lat: 26.156, lng: 91.735 },
+  { name: 'Kankarbagh', city: 'Patna', lat: 25.6, lng: 85.17 },
+  { name: 'Vyttila', city: 'Kochi', lat: 9.965, lng: 76.321 },
+  { name: 'Kurla', city: 'Mumbai', lat: 19.07, lng: 72.88 },
+  { name: 'Behala', city: 'Kolkata', lat: 22.498, lng: 88.313 },
+  { name: 'Velachery', city: 'Chennai', lat: 12.98, lng: 80.22 },
+  { name: 'Badambadi', city: 'Cuttack', lat: 20.475, lng: 85.872 },
+  { name: 'Kamalabari', city: 'Majuli', lat: 26.95, lng: 94.17 },
+  { name: 'Kuttanad', city: 'Alappuzha', lat: 9.4, lng: 76.4 },
+  { name: 'Sundarbans', city: 'South 24 Parganas', lat: 21.95, lng: 88.9 },
+];
+
 export function nearestAreaName(lat, lng) {
-  return `Location · ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`;
+  let best = null;
+  for (const area of KNOWN_AREAS) {
+    const d = ((area.lat - lat) * 111) ** 2 + ((area.lng - lng) * 102) ** 2;
+    if (!best || d < best.d) best = { ...area, d };
+  }
+  if (!best) return 'India';
+  return best.d < 300
+    ? `${best.name}, ${best.city}`
+    : `Custom location · ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`;
 }
 
 export function pct(value, total) {
@@ -197,3 +218,5 @@ export function uniqueBy(list, key) {
     return true;
   });
 }
+
+

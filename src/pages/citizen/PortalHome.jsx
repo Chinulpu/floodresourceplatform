@@ -10,6 +10,7 @@ import {
   HeartPulse,
   LifeBuoy,
   MapPin,
+  Phone,
   Plus,
   ShieldCheck,
   Siren,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { EmptyState, PageLoader, SeverityPill, StatusPill } from '../../components/UI';
+import { DemoBadge, EmptyState, PageLoader, SeverityPill, StatusPill } from '../../components/UI';
 import { TYPE_SHORT, citizenStepIndex, formatNumber, relativeTime, statusTone } from '../../utils';
 
 function greeting() {
@@ -37,6 +38,7 @@ function CitizenRequestRow({ request }) {
         <div className="request-row-top">
           <span className="mono-code">{request.requestCode}</span>
           <StatusPill status={request.status} size="sm" />
+          {request.isDemo && <DemoBadge />}
         </div>
         <strong>{TYPE_SHORT[request.emergencyType] || request.emergencyType}</strong>
         <span className="request-row-meta"><MapPin size={13} /> {request.locationLabel} · {formatNumber(request.peopleCount)} people</span>
@@ -111,7 +113,7 @@ export default function PortalHome() {
               <li>Keep your phone charged and answer operator calls.</li>
               <li>Do not enter moving floodwater on foot or by vehicle.</li>
             </ul>
-            <p className="text-link">If there is immediate danger, contact local emergency services.</p>
+            <a href="tel:999" className="text-link"><Phone size={13} /> Immediate danger? Call 999</a>
           </div>
         </div>
       </section>
@@ -218,6 +220,11 @@ export default function PortalHome() {
               <div><span>1</span><p><strong>Exact location</strong>Use the map or GPS. Add a landmark if you can.</p></div>
               <div><span>2</span><p><strong>Who needs help</strong>Count everyone, including children and elderly people.</p></div>
               <div><span>3</span><p><strong>Urgency</strong>Select Critical for immediate danger to life.</p></div>
+            </div>
+            <div className="helpline-card">
+              <Phone size={18} />
+              <div><span>National emergency</span><strong>999</strong></div>
+              <div><span>Flood control room</span><strong>16163</strong></div>
             </div>
           </section>
 

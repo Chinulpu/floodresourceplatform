@@ -17,6 +17,7 @@ import {
 import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import {
+  DemoBadge,
   ErrorState,
   PageHeader,
   PageLoader,
@@ -24,6 +25,7 @@ import {
   StatCard,
 } from '../../components/UI';
 import { formatNumber, formatSkills, pct, relativeTime } from '../../utils';
+import InventoryManager from '../../components/InventoryManager';
 
 const CATEGORY_META = {
   medical: { label: 'Medical', icon: HeartPulse },
@@ -58,11 +60,7 @@ export default function Resources() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [teamSaving, setTeamSaving] = useState(false);
-  const [shelterSaving, setShelterSaving] = useState(false);
-  const [occupancySaving, setOccupancySaving] = useState({});
-  const [occupancyValues, setOccupancyValues] = useState({});
   const [teamForm, setTeamForm] = useState({ name: '', capacity: '6', contact: '', baseLat: '', baseLng: '', skills: '' });
-  const [shelterForm, setShelterForm] = useState({ name: '', address: '', capacity: '', occupancy: '0', latitude: '', longitude: '', contact: '' });
   const { push } = useToast();
 
   const load = () => {
@@ -70,7 +68,6 @@ export default function Resources() {
     api('/operator/resources')
       .then((response) => {
         setData(response);
-        setOccupancyValues(Object.fromEntries(response.shelters.map((shelter) => [shelter.id, String(shelter.occupancy)])));
         setError('');
       })
       .catch((err) => setError(err.message))
@@ -93,35 +90,6 @@ export default function Resources() {
       push(err.message, 'error');
     } finally {
       setTeamSaving(false);
-    }
-  };
-
-  const createShelter = async (event) => {
-    event.preventDefault();
-    setShelterSaving(true);
-    try {
-      await api('/operator/shelters', { method: 'POST', body: shelterForm });
-      push('Shelter added and marked open.');
-      setShelterForm({ name: '', address: '', capacity: '', occupancy: '0', latitude: '', longitude: '', contact: '' });
-      load();
-    } catch (err) {
-      push(err.message, 'error');
-    } finally {
-      setShelterSaving(false);
-    }
-  };
-
-  const updateOccupancy = async (event, shelterId) => {
-    event.preventDefault();
-    setOccupancySaving((current) => ({ ...current, [shelterId]: true }));
-    try {
-      await api(`/operator/shelters/${shelterId}`, { method: 'PATCH', body: { occupancy: occupancyValues[shelterId] } });
-      push('Shelter occupancy updated.');
-      load();
-    } catch (err) {
-      push(err.message, 'error');
-    } finally {
-      setOccupancySaving((current) => ({ ...current, [shelterId]: false }));
     }
   };
 
@@ -168,6 +136,7 @@ export default function Resources() {
             <button className="btn btn-dark-outline" onClick={load} disabled={loading}>
               <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh logistics
             </button>
+            <span className="queue-total"><DemoBadge /> Demo inventory</span>
           </>
         }
       >
@@ -326,7 +295,6 @@ export default function Resources() {
               <span className="muted-mini">{stats.openShelters} open</span>
             </div>
             <div className="shelter-list">
-              {data.shelters.length === 0 && <p className="muted-mini">No shelters added yet. Add a shelter below to track capacity.</p>}
               {data.shelters.map((shelter) => (
                 <div className="shelter-row" key={shelter.id}>
                   <div className="shelter-row-top">
@@ -352,25 +320,9 @@ export default function Resources() {
                     <span className="mono-code">{shelter.shelterCode}</span>
                     <a href={`tel:${shelter.contact}`}><Phone size={12} /> {shelter.contact}</a>
                   </div>
-                  <form className="shelter-occupancy-form" onSubmit={(event) => updateOccupancy(event, shelter.id)}>
-                    <label className="field-label">Update people sheltered
-                      <input className="ops-input" type="number" min="0" max={shelter.capacity} required value={occupancyValues[shelter.id] ?? shelter.occupancy} onChange={(event) => setOccupancyValues((current) => ({ ...current, [shelter.id]: event.target.value }))} />
-                    </label>
-                    <button className="btn btn-dark-outline" type="submit" disabled={occupancySaving[shelter.id]}>{occupancySaving[shelter.id] ? 'Saving…' : 'Update'}</button>
-                  </form>
                 </div>
               ))}
             </div>
-            <form className="team-create-form shelter-create-form" onSubmit={createShelter}>
-              <label className="field-label">Shelter name<input className="ops-input" required minLength={2} maxLength={160} value={shelterForm.name} onChange={(event) => setShelterForm((current) => ({ ...current, name: event.target.value }))} placeholder="Enter the shelter name" /></label>
-              <label className="field-label">Address<input className="ops-input" required minLength={3} maxLength={300} value={shelterForm.address} onChange={(event) => setShelterForm((current) => ({ ...current, address: event.target.value }))} placeholder="Street, city, district" /></label>
-              <label className="field-label">Capacity<input className="ops-input" type="number" min="1" max="1000000" required value={shelterForm.capacity} onChange={(event) => setShelterForm((current) => ({ ...current, capacity: event.target.value }))} /></label>
-              <label className="field-label">Currently sheltered<input className="ops-input" type="number" min="0" max={shelterForm.capacity || 1000000} required value={shelterForm.occupancy} onChange={(event) => setShelterForm((current) => ({ ...current, occupancy: event.target.value }))} /></label>
-              <label className="field-label">Latitude<input className="ops-input" type="number" step="any" min="-90" max="90" required value={shelterForm.latitude} onChange={(event) => setShelterForm((current) => ({ ...current, latitude: event.target.value }))} placeholder="Enter latitude" /></label>
-              <label className="field-label">Longitude<input className="ops-input" type="number" step="any" min="-180" max="180" required value={shelterForm.longitude} onChange={(event) => setShelterForm((current) => ({ ...current, longitude: event.target.value }))} placeholder="Enter longitude" /></label>
-              <label className="field-label">Contact number<input className="ops-input" type="tel" maxLength="40" value={shelterForm.contact} onChange={(event) => setShelterForm((current) => ({ ...current, contact: event.target.value }))} placeholder="Optional" /></label>
-              <div className="team-create-submit"><button className="btn btn-primary" type="submit" disabled={shelterSaving}>{shelterSaving ? 'Adding…' : 'Add shelter'}</button></div>
-            </form>
           </section>
         </aside>
       </div>
@@ -384,12 +336,12 @@ export default function Resources() {
           <span className="muted-mini">New teams start as Available</span>
         </div>
         <form className="team-create-form" onSubmit={createTeam}>
-          <label className="field-label">Team name<input className="ops-input" required minLength={2} maxLength={120} value={teamForm.name} onChange={(event) => setTeamForm((current) => ({ ...current, name: event.target.value }))} placeholder="Enter the team name" /></label>
+          <label className="field-label">Team name<input className="ops-input" required minLength={2} maxLength={120} value={teamForm.name} onChange={(event) => setTeamForm((current) => ({ ...current, name: event.target.value }))} placeholder="e.g. Riverside Rescue Unit" /></label>
           <label className="field-label">People capacity<input className="ops-input" type="number" min="1" max="10000" required value={teamForm.capacity} onChange={(event) => setTeamForm((current) => ({ ...current, capacity: event.target.value }))} /></label>
           <label className="field-label">Contact number<input className="ops-input" type="tel" value={teamForm.contact} onChange={(event) => setTeamForm((current) => ({ ...current, contact: event.target.value }))} placeholder="Optional" /></label>
           <label className="field-label">Skills<input className="ops-input" value={teamForm.skills} onChange={(event) => setTeamForm((current) => ({ ...current, skills: event.target.value }))} placeholder="Boat rescue, first aid" /></label>
-          <label className="field-label">Base latitude<input className="ops-input" type="number" step="any" min="-90" max="90" required value={teamForm.baseLat} onChange={(event) => setTeamForm((current) => ({ ...current, baseLat: event.target.value }))} placeholder="Enter latitude" /></label>
-          <label className="field-label">Base longitude<input className="ops-input" type="number" step="any" min="-180" max="180" required value={teamForm.baseLng} onChange={(event) => setTeamForm((current) => ({ ...current, baseLng: event.target.value }))} placeholder="Enter longitude" /></label>
+          <label className="field-label">Base latitude<input className="ops-input" type="number" step="any" min="-90" max="90" required value={teamForm.baseLat} onChange={(event) => setTeamForm((current) => ({ ...current, baseLat: event.target.value }))} placeholder="e.g. 28.6139" /></label>
+          <label className="field-label">Base longitude<input className="ops-input" type="number" step="any" min="-180" max="180" required value={teamForm.baseLng} onChange={(event) => setTeamForm((current) => ({ ...current, baseLng: event.target.value }))} placeholder="e.g. 77.2090" /></label>
           <div className="team-create-submit"><button className="btn btn-primary" type="submit" disabled={teamSaving}>{teamSaving ? 'Creating…' : 'Create team'}</button></div>
         </form>
       </section>
@@ -453,6 +405,7 @@ export default function Resources() {
         </div>
       </section>
 
+      <InventoryManager data={data} onChanged={load} />
     </div>
   );
 }

@@ -16,8 +16,8 @@ import { TYPE_SHORT, clusterScoreBand, formatNumber } from '../utils';
 
 /* --------------------------------------------------------------------------
    India operating picture
-   The command console is framed on the Republic of India; operational
-   requests and response assets are loaded from the live service.
+   The command console is framed on the Republic of India: every seeded
+   request, team and relief asset lives inside these bounds.
    -------------------------------------------------------------------------- */
 
 export const INDIA_BOUNDS = [

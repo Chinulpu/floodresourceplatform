@@ -102,10 +102,12 @@ function clusterDetail(clusterId) {
   if (!clusterRow) return null;
   const requests = db
     .prepare(
-      `SELECT r.*, c.full_name AS citizen_email_name, c.email AS citizen_email,
-              c.phone AS citizen_phone
+      `SELECT r.*,
+              COALESCE(c.full_name, r.citizen_name) AS citizen_email_name,
+              COALESCE(c.email, '') AS citizen_email,
+              COALESCE(c.phone, r.contact_number) AS citizen_phone
        FROM rescue_requests r
-       JOIN citizens c ON c.id = r.citizen_id
+       LEFT JOIN citizens c ON c.id = r.citizen_id
        WHERE r.cluster_id = ?
        ORDER BY
          CASE r.severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,

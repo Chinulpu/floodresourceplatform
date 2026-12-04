@@ -7,6 +7,10 @@ import { ToastProvider } from './context/ToastContext';
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
 import './india.css';
+import './ocean.css';
+import './sky.css';
+import './water.css';
+import './motion.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

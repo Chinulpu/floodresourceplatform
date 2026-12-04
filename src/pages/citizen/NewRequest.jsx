@@ -24,18 +24,18 @@ import {
   Phone,
   Plus,
   Send,
-  Share2,
   Siren,
   Trash2,
   UserRound,
   Users,
+  Waves,
   X,
 } from 'lucide-react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { LocationPicker } from '../../components/MapViews';
-import { CopyButton } from '../../components/UI';
+import { CopyButton, DemoBadge } from '../../components/UI';
 import { formatNumber, nearestAreaName } from '../../utils';
 
 const TYPES = [
@@ -198,31 +198,6 @@ export default function NewRequest() {
     }
   };
 
-  const shareSos = async () => {
-    if (!submitted) return;
-    const mapUrl = `https://maps.google.com/?q=${submitted.latitude},${submitted.longitude}`;
-    const trackingUrl = new URL(`/portal/requests/${submitted.requestCode}`, window.location.origin).toString();
-    const message = [
-      'Emergency SOS request sent through FloodGrid.',
-      `Request ID: ${submitted.requestCode}`,
-      `Location: ${submitted.locationLabel}${submitted.addressDetails ? `, ${submitted.addressDetails}` : ''}`,
-      `Map: ${mapUrl}`,
-      `Track request: ${trackingUrl}`,
-    ].join('\n');
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Emergency SOS details', text: message });
-        return;
-      }
-      if (!navigator.clipboard?.writeText) throw new Error('Sharing is not available on this device.');
-      await navigator.clipboard.writeText(message);
-      push('SOS details copied. You can paste them into a message.', 'success');
-    } catch (error) {
-      if (error.name !== 'AbortError') push(error.message || 'Could not share SOS details.', 'error');
-    }
-  };
-
   if (submitted) {
     return (
       <div className="citizen-container citizen-page">
@@ -248,10 +223,9 @@ export default function NewRequest() {
           </div>
           <div className="success-actions">
             <Link to={`/portal/requests/${submitted.requestCode}`} className="btn btn-primary btn-lg">Track my rescue <ChevronRight size={17} /></Link>
-            {isSos && <button type="button" className="btn btn-secondary btn-lg" onClick={shareSos}><Share2 size={17} /> Share SOS details</button>}
             <Link to="/portal" className="btn btn-secondary btn-lg">Back to portal</Link>
           </div>
-          <p className="success-note"><AlertTriangle size={14} /> If you remain in immediate danger, contact your local emergency services.</p>
+          <p className="success-note"><AlertTriangle size={14} /> If your situation becomes immediately life-threatening, call <strong>999</strong>.</p>
         </div>
       </div>
     );
@@ -318,7 +292,7 @@ export default function NewRequest() {
                   className={`text-input ${errors.includes('location-label') ? 'input-error' : ''}`}
                   value={form.locationLabel}
                   onChange={update('locationLabel')}
-                  placeholder="Enter your city or nearest landmark"
+                  placeholder="e.g. Kurla, Mumbai"
                 />
               </div>
               <div>
@@ -509,7 +483,11 @@ export default function NewRequest() {
           </div>
           <div className="summary-help-card">
             <LifeBuoy size={20} />
-            <div><strong>Need help with this form?</strong><p>If you remain in immediate danger, contact your local emergency services.</p></div>
+            <div><strong>Need help with this form?</strong><p>Call the flood control room at <a href="tel:16163">16163</a>. For immediate danger, call <a href="tel:999">999</a>.</p></div>
+          </div>
+          <div className="summary-demo-note">
+            <WaveDemo />
+            <p><strong>Demonstration system.</strong> New requests are real database records, but this environment uses simulated rescue resources.</p>
           </div>
         </aside>
       </div>
@@ -518,3 +496,6 @@ export default function NewRequest() {
   );
 }
 
+function WaveDemo() {
+  return <Waves size={22} />;
+}

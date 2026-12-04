@@ -10,14 +10,11 @@ const collections = [
   'citizens', 'operators', 'emergency_clusters', 'rescue_teams', 'team_members',
   'vehicles', 'resource_centers', 'resources', 'shelters', 'rescue_requests',
   'rescue_missions', 'mission_requests', 'resource_allocations', 'recommendations',
-  'notifications', 'request_status_history',
+  'notifications', 'request_status_history', 'alerts', 'safety_checks',
 ];
 
 let mongoDb = null;
 let persistenceQueue = Promise.resolve();
-// Track documents this process has loaded or persisted. A full-table sync must
-// never delete documents created by another process after this process started.
-const knownIdsByTable = new Map(collections.map((table) => [table, new Set()]));
 
 function docId(row, table) {
   return row.id || `${row.mission_id}:${row.request_id}`;
@@ -31,7 +28,6 @@ async function connectMongoAndHydrate() {
   const insertionOrder = collections;
   for (const table of insertionOrder) {
     const docs = await mongoDb.collection(table).find({}).toArray();
-    knownIdsByTable.set(table, new Set(docs.map((doc) => String(docId(doc, table)))));
     if (!docs.length) continue;
     const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((column) => column.name);
     const insert = db.prepare(`INSERT OR REPLACE INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`);
@@ -65,6 +61,19 @@ async function ensureMongoIndexes() {
   }
 }
 
+function mongoStatus() {
+  const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+  // Hostname only — never the URI, so credentials cannot leak through /api/health.
+  const host = mongoose.connection.host || null;
+  return {
+    connected: Boolean(mongoDb),
+    state: states[mongoose.connection.readyState] || 'unknown',
+    database: mongoDb ? mongoDb.databaseName : null,
+    host,
+    provider: host && host.endsWith('.mongodb.net') ? 'MongoDB Atlas' : 'self-hosted MongoDB',
+  };
+}
+
 function persistAll() {
   if (!mongoDb) return Promise.reject(new Error('MongoDB is not connected.'));
   persistenceQueue = persistenceQueue.then(async () => {
@@ -78,11 +87,10 @@ function persistAll() {
           return { replaceOne: { filter: { _id: document._id }, replacement: document, upsert: true } };
         });
         await collection.bulkWrite(writes, { ordered: true });
+        await collection.deleteMany({ _id: { $nin: ids } });
+      } else {
+        await collection.deleteMany({});
       }
-      const currentIds = new Set(ids.map(String));
-      const removedIds = [...knownIdsByTable.get(table)].filter((id) => !currentIds.has(id));
-      if (removedIds.length) await collection.deleteMany({ _id: { $in: removedIds } });
-      knownIdsByTable.set(table, currentIds);
     }
   });
   return persistenceQueue;
@@ -136,7 +144,7 @@ function initializeSchema() {
     CREATE TABLE IF NOT EXISTS rescue_requests (
       id TEXT PRIMARY KEY,
       request_code TEXT NOT NULL UNIQUE,
-      citizen_id TEXT NOT NULL REFERENCES citizens(id),
+      citizen_id TEXT REFERENCES citizens(id),
       citizen_name TEXT NOT NULL,
       contact_number TEXT NOT NULL,
       latitude REAL NOT NULL,
@@ -152,6 +160,9 @@ function initializeSchema() {
       needs_pregnant INTEGER NOT NULL DEFAULT 0,
       needs_disability INTEGER NOT NULL DEFAULT 0,
       image_path TEXT,
+      access_pin TEXT,
+      is_guest INTEGER DEFAULT 0,
+      claimed_at TEXT,
       status TEXT NOT NULL DEFAULT 'Submitted',
       priority TEXT NOT NULL DEFAULT 'Normal',
       cluster_id TEXT REFERENCES emergency_clusters(id) ON DELETE SET NULL,
@@ -319,6 +330,37 @@ function initializeSchema() {
       is_demo INTEGER NOT NULL DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS alerts (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      level TEXT NOT NULL,
+      region TEXT NOT NULL,
+      message TEXT NOT NULL,
+      action TEXT,
+      source TEXT,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT,
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT NOT NULL,
+      is_demo INTEGER DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS safety_checks (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      phone TEXT,
+      latitude REAL,
+      longitude REAL,
+      location_label TEXT,
+      status TEXT NOT NULL,
+      note TEXT,
+      reference TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      is_demo INTEGER DEFAULT 0
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_alerts_active ON alerts(is_active, level);
+    CREATE INDEX IF NOT EXISTS idx_safety_reference ON safety_checks(reference);
     CREATE INDEX IF NOT EXISTS idx_requests_status ON rescue_requests(status);
     CREATE INDEX IF NOT EXISTS idx_requests_cluster ON rescue_requests(cluster_id);
     CREATE INDEX IF NOT EXISTS idx_requests_citizen ON rescue_requests(citizen_id);
@@ -333,6 +375,8 @@ function initializeSchema() {
 function resetDatabase() {
   db.exec(`
     PRAGMA foreign_keys = OFF;
+    DROP TABLE IF EXISTS safety_checks;
+    DROP TABLE IF EXISTS alerts;
     DROP TABLE IF EXISTS request_status_history;
     DROP TABLE IF EXISTS notifications;
     DROP TABLE IF EXISTS resource_allocations;
@@ -354,4 +398,4 @@ function resetDatabase() {
   initializeSchema();
 }
 
-module.exports = { db, initializeSchema, resetDatabase, connectMongoAndHydrate, persistAll };
+module.exports = { db, initializeSchema, resetDatabase, connectMongoAndHydrate, persistAll, mongoStatus };

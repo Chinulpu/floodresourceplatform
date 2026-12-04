@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -29,6 +29,7 @@ const groups = [
       { to: '/ops/map', label: 'Rescue demand map', icon: Map },
       { to: '/ops/requests', label: 'Rescue requests', icon: ClipboardList },
       { to: '/ops/clusters', label: 'Clusters & zones', icon: Network },
+      { to: '/ops/analytics', label: 'Analytics & reports', icon: Activity },
     ],
   },
   {
@@ -49,18 +50,6 @@ export default function OperatorLayout() {
   const [clock, setClock] = useState(new Date());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pending, setPending] = useState(0);
-  const [operatorNotifications, setOperatorNotifications] = useState([]);
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-
-  const loadOperatorNotifications = useCallback(() => {
-    api('/operator/notifications')
-      .then((data) => {
-        setOperatorNotifications(data.notifications || []);
-        setUnreadNotifications(data.unreadCount || 0);
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 30000);
@@ -83,9 +72,7 @@ export default function OperatorLayout() {
   }, [location.pathname]);
 
   useEffect(() => {
-    loadOperatorNotifications();
     const unsubscribe = subscribeEvents((event, data) => {
-      if (event === 'notification') loadOperatorNotifications();
       if (event === 'activity') {
         if (data?.type === 'new_request') {
           push(`New ${data.isSos ? 'SOS ' : ''}rescue request ${data.requestCode} received.`, data.isSos ? 'error' : 'info', {
@@ -96,29 +83,7 @@ export default function OperatorLayout() {
       }
     });
     return unsubscribe;
-  }, [loadOperatorNotifications, push]);
-
-  const openNotification = async (notification) => {
-    setNotificationsOpen(false);
-    if (!notification.isRead) {
-      try {
-        await api(`/operator/notifications/${notification.id}/read`, { method: 'PATCH' });
-        loadOperatorNotifications();
-      } catch (error) {
-        push(error.message, 'error');
-      }
-    }
-    navigate(notification.requestId ? `/ops/requests?request=${notification.requestId}` : '/ops/requests');
-  };
-
-  const markAllNotificationsRead = async () => {
-    try {
-      await api('/operator/notifications/read-all', { method: 'POST' });
-      loadOperatorNotifications();
-    } catch (error) {
-      push(error.message, 'error');
-    }
-  };
+  }, [push]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -164,6 +129,10 @@ export default function OperatorLayout() {
               <span><span className="status-light" /> Haversine distance</span>
             </div>
           </div>
+          <div className="demo-panel">
+            <span>DEMO DATA</span>
+            <p>Seeded flood scenario. All operational data is simulated.</p>
+          </div>
           <div className="operator-card">
             <span className="avatar avatar-ops">{user?.name?.charAt(0) || 'O'}</span>
             <div>
@@ -199,40 +168,9 @@ export default function OperatorLayout() {
           <div className="ops-topbar-right">
             <ThemeToggle />
             <span className="live-badge"><span /> LIVE</span>
-            <div className="operator-notification-wrap">
-              <button
-                type="button"
-                className="icon-btn topbar-bell"
-                title="Operator notifications"
-                aria-label={`Operator notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`}
-                aria-expanded={notificationsOpen}
-                onClick={() => setNotificationsOpen((open) => !open)}
-              >
-                <Bell size={17} />
-                {unreadNotifications > 0 && <span className="topbar-notification-count">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
-              </button>
-              {notificationsOpen && (
-                <div className="operator-notification-popover">
-                  <div className="operator-notification-head">
-                    <div><strong>Notifications</strong><span>{unreadNotifications} unread</span></div>
-                    {unreadNotifications > 0 && <button type="button" onClick={markAllNotificationsRead}>Mark all read</button>}
-                  </div>
-                  <div className="operator-notification-list">
-                    {operatorNotifications.length ? operatorNotifications.map((notification) => (
-                      <button
-                        type="button"
-                        key={notification.id}
-                        className={`operator-notification-row ${notification.isRead ? '' : 'is-unread'}`}
-                        onClick={() => openNotification(notification)}
-                      >
-                        <span className="operator-notification-icon"><Bell size={15} /></span>
-                        <span><strong>{notification.title}</strong><small>{notification.message}</small><time>{new Date(notification.createdAt).toLocaleString()}</time></span>
-                      </button>
-                    )) : <p className="operator-notification-empty">No notifications yet.</p>}
-                  </div>
-                </div>
-              )}
-            </div>
+            <Link to="/ops/requests" className="icon-btn topbar-bell" title="Request queue">
+              <Bell size={17} />
+            </Link>
             <Link to="/portal" className="portal-link">
               <LifeBuoy size={15} /> Citizen portal
             </Link>

@@ -12,6 +12,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { severityTone, statusTone, missionTone, relativeTime } from '../utils';
+import BrandMark from './BrandMark';
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState(() => {
@@ -41,11 +42,11 @@ export function Brand({ compact = false, light = false }) {
   return (
     <div className={`brand ${compact ? 'brand-compact' : ''} ${light ? 'brand-light' : ''}`}>
       <span className="brand-mark">
-        <Waves size={20} strokeWidth={2.2} />
+        <BrandMark size={compact ? 18 : 21} />
       </span>
       {!compact && (
         <span className="brand-word">
-          Flood<span>Grid</span>
+          Flood<span>Rescue</span>
         </span>
       )}
     </div>
@@ -67,6 +68,10 @@ export function StatusPill({ status, size = 'md' }) {
 
 export function MissionPill({ status, size = 'md' }) {
   return <span className={`pill status-pill tone-${missionTone(status)} size-${size}`}>{status}</span>;
+}
+
+export function DemoBadge({ label = 'DEMO DATA' }) {
+  return <span className="demo-badge">{label}</span>;
 }
 
 export function Spinner({ size = 20, label }) {

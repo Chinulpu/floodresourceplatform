@@ -125,10 +125,11 @@ export default function CitizenLayout() {
       <footer className="citizen-footer">
         <div>
           <Brand compact />
-          <span>FloodGrid citizen response portal</span>
+          <span>FloodGrid · India flood response demonstration</span>
         </div>
         <div>
-          <span>For immediate danger, contact your local emergency services.</span>
+          <span className="demo-badge">DEMO DATA</span>
+          <span>Emergency services: 999 · For life-threatening danger, call immediately</span>
         </div>
       </footer>
 

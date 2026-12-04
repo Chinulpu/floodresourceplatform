@@ -1,19 +1,20 @@
-# FloodGrid Project Guide
+# FloodRescue Project Guide
 
 This guide is a study map for the code in this repository. It explains what each project file is for, how the main workflows move through the code, and what to be ready to discuss. It is not a literal paraphrase of every punctuation mark: for line-by-line preparation, read each file alongside the section below and trace the named functions.
 
 ## 1. What the project does
 
-FloodGrid is a web application for coordinating flood rescue work. Citizens create and follow rescue requests. Operators review requests, group nearby demand, prioritize it, propose deployments, approve missions, and update their progress. Citizens receive notifications as their request changes.
+FloodRescue is a web application for coordinating flood rescue work. A public website explains the mission, publishes live demand and lets anyone report an emergency or track a request. Citizens create and follow rescue requests inside a portal. Operators review requests, group nearby demand, prioritize it, propose deployments, approve missions, and update their progress. Citizens receive notifications as their request changes.
 
-The application has two user experiences:
+The application has three user experiences:
 
-- **Citizen portal:** registration/login, SOS submission with location and optional image, request history and tracking, notifications.
-- **Operator command centre:** dashboard, request review, clustering, deployment recommendations, missions, resources and maps.
+- **Public website (`/`, `/track`, `/live-map`, `/analytics`, `/resources`, `/about`):** cinematic ocean-themed landing page with a working report form, public demand map, public analytics, relief resources and request tracking.
+- **Citizen portal (`/portal`):** registration/login, SOS submission with location and optional image, request history and tracking, notifications.
+- **Operator command centre (`/ops`):** dashboard, request review, clustering, deployment recommendations, missions, resources, analytics and maps.
 
 ### Main technology
 
-- **Browser:** React 19, React Router, Vite, Leaflet/react-leaflet, lucide-react.
+- **Browser:** React 19, React Router, Vite, Leaflet/react-leaflet, lucide-react, Recharts (analytics charts).
 - **API:** Node.js, Express 5, Zod validation, JWT sessions in an HTTP-only cookie, bcrypt password hashing, Multer uploads.
 - **Durable database:** MongoDB through Mongoose's connection API.
 - **Synchronous query layer:** `better-sqlite3` opened as `:memory:`. Existing request handlers use SQL against this in-memory database; MongoDB is hydrated into it at startup and writes are copied back to MongoDB before JSON responses to write requests.
@@ -72,7 +73,8 @@ React pages ── src/api.js ── Express routes ── services/lib ── i
 | `server/index.js` | Express composition root. Loads environment; initializes schema; installs JSON/form/cookie/auth middleware; persists mutating JSON responses; serves uploaded files; defines health/public overview/SSE endpoints; mounts auth, citizen and operator routers; serves `dist` in production; handles errors; connects/hydrates MongoDB before listening. |
 | `server/db.js` | Declares all SQL tables and creates the in-memory SQLite database. `connectMongoAndHydrate()` connects and imports collection rows; `ensureMongoIndexes()` creates uniqueness constraints; `persistAll()` serializes and replaces table contents in Mongo collections through a promise queue; `resetDatabase()` is used by the demo workflow. Read this together with the middleware in `index.js`. |
 | `server/create-operator.js` | Interactive command-line setup for an operator. Prompts for account details, hashes the password with bcrypt, connects to MongoDB, inserts the operator and persists it. This is the intended first-operator setup; there is no safe shared default password. |
-| `server/seed.js` | Demo-data builder: creates sample people/requests/resources, invokes clustering/scoring/recommendations, and can create a sample mission. It is not called by normal server start-up. It exists for the scripted workflow and is a major source of demo-only records. |
+| `server/seed.js` | In-memory demo-data builder used by the scripted workflow: creates sample people/requests/resources, invokes clustering/scoring/recommendations, and can create a sample mission. It is not called by normal server start-up. |
+| `server/seed-mongo.js` | The supported demo command (`npm run demo:seed`). Unlike `seed.js`, it writes the scenario to MongoDB so it survives an API restart. |
 
 ### Backend: routes (HTTP interface)
 
@@ -124,8 +126,8 @@ React pages ── src/api.js ── Express routes ── services/lib ── i
 
 | File | Purpose |
 | --- | --- |
-| `src/pages/Landing.jsx` | Public landing page with product intro/workflow and public overview data/map. |
-| `src/pages/AuthPages.jsx` | Operator login, citizen login and citizen registration forms; form state, validation/error display and navigation after successful API calls. |
+| `src/pages/Landing.jsx` | Legacy landing page kept for reference; the routed public homepage is `src/pages/public/Home.jsx`. |
+| `src/pages/AuthPages.jsx` | Legacy separate login/register pages. `/login` and `/register` now use `src/pages/public/AuthUnified.jsx`, which posts a `role` field to the same auth API. |
 
 ### Frontend: citizen pages
 
@@ -148,6 +150,34 @@ React pages ── src/api.js ── Express routes ── services/lib ── i
 | `src/pages/operator/Missions.jsx` | Mission board/detail, lifecycle progress, status updates, rescue counts and manual assignment controls. |
 | `src/pages/operator/Resources.jsx` | Inventory by centre/category, low-stock indicators, teams/members/vehicles and shelter capacity/occupancy. |
 | `src/pages/operator/MapPage.jsx` | Operational map page: fetches map dataset, toggles layers/filters and presents selected request/cluster/asset/mission details. |
+| `src/pages/operator/Analytics.jsx` | Operator analytics page. Renders the `/api/operator/analytics` payload as KPI cards and Recharts charts, plus team utilisation, centre stock and open-by-severity tables. |
+| `src/pages/operator/Resources.jsx` | Also mounts `InventoryManager` for the add/edit/remove CRUD flows on resources, vehicles, teams and shelters. |
+
+### Frontend: public website, design system and shared widgets
+
+| File | Purpose |
+| --- | --- |
+| `src/pages/public/Home.jsx` | The 8-section landing page. Section 3 is the functional report form: it validates locally, keeps a draft in `sessionStorage` (`floodrescue:report-draft`) so a sign-in redirect loses nothing, then posts to `/api/citizen/requests` and shows the returned request code. Sections 5–6 load live public map data, so initiative counts and dashboard statistics are database values. |
+| `src/pages/public/Track.jsx` | Code lookup (`FR-XXXXXXX`) against `/api/public/track/:code`, stage timeline, team and cluster details. |
+| `src/pages/public/LiveMapPage.jsx` | Public Leaflet demand map with priority/team/cluster toggles and live statistics. |
+| `src/pages/public/AnalyticsPage.jsx` | Public analytics: totals, priority/status/type distribution, demand over time, cluster demand, resource mix. |
+| `src/pages/public/ResourcesPage.jsx` | Public view of relief centres, stock, teams and shelters. |
+| `src/pages/public/AboutPage.jsx` | Explains the workflow, DBSCAN, priority scoring and the human-approval rule. |
+| `src/pages/public/AuthUnified.jsx` | Single sign-in page with Citizen/Operator tabs; calls `POST /api/auth/login` with a `role` field and redirects to the correct portal. |
+| `src/components/PublicSite.jsx` | Public navigation, mobile menu and footer used by all public routes. |
+| `src/components/OceanBits.jsx` | Reusable ocean UI pieces: glass cards, badges, section headings, stat tiles, reveal-on-scroll wrapper. |
+| `src/components/ChartKit.jsx` | Thin Recharts wrappers (area, bar, donut) with the project's colours, tooltips and responsive containers. |
+| `src/components/InventoryManager.jsx` | Operator resource CRUD: create/update/delete resources, vehicles, teams and shelters through the operator API. |
+| `src/ocean.css` | The ocean design system. Loaded after `styles.css` and `india.css`, it re-themes the portals and styles every public class (`.pub-*`, `.hero-*`, `.live-*`, `.o-*`). Kept as a layer so the large legacy stylesheet did not have to be rewritten. |
+
+### Backend: public API, analytics and tooling
+
+| File | Purpose |
+| --- | --- |
+| `server/routes/public.js` | Unauthenticated read endpoints used by the website: `/overview`, `/map`, `/analytics`, `/resources`, `/track/:code`. No writes, so the public site cannot change operational data. |
+| `server/services/analytics.js` | One aggregation layer shared by the public and operator analytics endpoints. Computes totals, stage/status/priority/type distributions, demand over time, cluster demand, resource mix, team utilisation and centre stock directly from the database. |
+| `server/seed-mongo.js` | `npm run demo:seed`. Initialises the schema, connects and hydrates MongoDB, clears the demo collections, builds the 55-request scenario, runs DBSCAN and recommendations, then persists everything. It prints the demo credentials. |
+| `scripts/verify-api.mjs` | 25-check API smoke test (auth, submission, tracking, clustering, optimization, CRUD, missions). Run against a live API with `node scripts/verify-api.mjs`. |
 
 ### Styling and test workflow
 
@@ -195,7 +225,7 @@ Multi-row changes are wrapped in `db.transaction(...)` so related SQL changes su
 
 ## 6. Reconciling apparent repo drift
 
-- `README.md` says the project starts empty and normal start-up does not load demo data. That matches `server/index.js`: it does not import or call `server/seed.js`.
+- Normal start-up does not load demo data: `server/index.js` hydrates whatever is already in MongoDB and never calls a seed. Demo records exist only after `npm run demo:seed`.
 - `server/seed.js` and `scripts/test-workflow.js` are still present for a separate demo/test scenario. The test script explicitly seeds demo data, so these files do not contradict normal startup but should be identified clearly.
 - The README says API session uses an HTTP-only cookie, and `server/lib/auth.js` is the implementation to inspect. There is also a local fallback JWT secret in that file; configured deployments should set a real `JWT_SECRET` through environment configuration.
 - `data/`, `uploads/`, `dist/`, `node_modules/` and `.freebuff/` are not source modules. They contain runtime database artifacts, user uploads, build/dependencies, or local tooling artifacts. `data/floodrescue.db*` is not the app's configured durable DB path; the code shown creates SQLite `:memory:` and uses MongoDB for persistence. Avoid presenting a stale data file as the live production store.
@@ -205,16 +235,18 @@ Multi-row changes are wrapped in `db.transaction(...)` so related SQL changes su
 Read in this order and keep the files open:
 
 1. `README.md`, `package.json`, `src/App.jsx`, `src/main.jsx` — what launches and which screens exist.
-2. `server/index.js`, `server/db.js`, `server/lib/auth.js` — API boot, persistence and access control.
-3. `server/routes/citizen.js`, then `src/pages/citizen/NewRequest.jsx` — trace a request from form to saved record.
-4. `server/routes/operator.js`, then `server/services/clustering.js` and `server/services/priority.js` — trace verification, grouping and ranking.
-5. `server/services/optimizer.js`, `server/services/missions.js`, `server/lib/notifications.js`, `server/lib/realtime.js` — explain deployment through completion and updates.
-6. Operator pages and `MapViews.jsx` — see how API data is shown and acted on.
-7. `server/seed.js` and `scripts/test-workflow.js` last — explain demo workflow separately from ordinary use.
+2. `src/api.js`, `src/pages/public/Home.jsx`, `src/components/PublicSite.jsx` — how a public page loads data and how the report form submits.
+3. `server/index.js`, `server/db.js`, `server/lib/auth.js` — API boot, persistence and access control.
+4. `server/routes/citizen.js`, then `src/pages/citizen/NewRequest.jsx` — trace a request from form to saved record.
+5. `server/routes/operator.js`, then `server/services/clustering.js` and `server/services/priority.js` — trace verification, grouping and ranking.
+6. `server/services/optimizer.js`, `server/services/missions.js`, `server/lib/notifications.js`, `server/lib/realtime.js` — explain deployment through completion and updates.
+7. `server/routes/public.js`, `server/services/analytics.js`, `src/pages/operator/Analytics.jsx`, `src/components/ChartKit.jsx` — how public/operator analytics are aggregated and charted.
+8. Operator pages and `MapViews.jsx` — see how API data is shown and acted on.
+9. `server/seed-mongo.js`, `scripts/verify-api.mjs` and `server/seed.js` last — explain demo data and testing separately from ordinary use.
 
 For each function, ask: **What data comes in? What does it validate? Which tables does it read/write? What response or event does it produce? What can fail?** That gives a clear explanation of the code without trying to memorize styling or generated files.
 
 ## 8. Short presentation summary
 
-> FloodGrid is a flood-rescue coordination web app with a citizen SOS portal and an operator command centre. A citizen submits a geolocated request; operators verify it, DBSCAN groups nearby demand, a weighted score helps prioritize groups, and an optimizer proposes feasible teams, vehicles and supplies. Operators approve deployments, which become tracked missions. MongoDB stores durable records, an in-memory SQL layer supports the existing synchronous queries, and SSE sends live status/activity updates to the browser.
+> FloodRescue is a flood-rescue coordination platform with a public ocean-themed website, a citizen SOS portal and an operator command centre. A citizen submits a geolocated request from the website; operators verify it, DBSCAN groups nearby demand, a weighted score helps prioritise groups, and an optimizer proposes feasible teams, vehicles and supplies with written reasons. Operators approve deployments, which become tracked missions. MongoDB stores durable records, an in-memory SQL layer supports the existing synchronous queries, Recharts visualises the analytics, and SSE sends live status/activity updates to the browser.
 

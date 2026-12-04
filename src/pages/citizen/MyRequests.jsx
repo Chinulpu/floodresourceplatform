@@ -5,13 +5,15 @@ import {
   ChevronRight,
   ClipboardList,
   Filter,
+  KeyRound,
   LifeBuoy,
+  Link2,
   MapPin,
   Plus,
   Search,
 } from 'lucide-react';
 import { api } from '../../api';
-import { EmptyState, PageLoader, SeverityPill, StatusPill } from '../../components/UI';
+import { DemoBadge, EmptyState, PageLoader, SeverityPill, StatusPill } from '../../components/UI';
 import { TYPE_SHORT, formatNumber, relativeTime, statusTone } from '../../utils';
 
 export default function MyRequests() {
@@ -19,12 +21,34 @@ export default function MyRequests() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [claim, setClaim] = useState({ code: '', pin: '' });
+  const [claimState, setClaimState] = useState('idle');
+  const [claimMessage, setClaimMessage] = useState('');
 
-  useEffect(() => {
+  const loadRequests = () =>
     api('/citizen/requests')
       .then((response) => setRequests(response.requests))
       .catch((err) => setError(err.message));
+
+  useEffect(() => {
+    loadRequests();
   }, []);
+
+  const submitClaim = async (event) => {
+    event.preventDefault();
+    setClaimState('saving');
+    setClaimMessage('');
+    try {
+      const response = await api('/citizen/requests/claim', { method: 'POST', body: claim });
+      setClaimState('done');
+      setClaimMessage(`Request ${response.request.requestCode || claim.code.toUpperCase()} is now linked to your account.`);
+      setClaim({ code: '', pin: '' });
+      await loadRequests();
+    } catch (err) {
+      setClaimState('error');
+      setClaimMessage(err.message);
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!requests) return [];
@@ -56,6 +80,43 @@ export default function MyRequests() {
         </div>
         <Link to="/portal/new" className="btn btn-primary"><Plus size={17} /> New rescue request</Link>
       </div>
+
+      <form className="claim-panel" onSubmit={submitClaim}>
+        <div className="claim-copy">
+          <span className="claim-icon"><Link2 size={17} /></span>
+          <div>
+            <strong>Reported without an account?</strong>
+            <span>Link that request here with its ID and the 6-digit PIN you were given.</span>
+          </div>
+        </div>
+        <div className="claim-fields">
+          <div className="search-field light-search">
+            <ClipboardList size={15} />
+            <input
+              value={claim.code}
+              onChange={(event) => setClaim({ ...claim, code: event.target.value.toUpperCase() })}
+              placeholder="FR-XXXXXXX"
+              aria-label="Request ID"
+            />
+          </div>
+          <div className="search-field light-search">
+            <KeyRound size={15} />
+            <input
+              value={claim.pin}
+              onChange={(event) => setClaim({ ...claim, pin: event.target.value.replace(/\D/g, '').slice(0, 6) })}
+              placeholder="6-digit PIN"
+              inputMode="numeric"
+              aria-label="Access PIN"
+            />
+          </div>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={claimState === 'saving' || claim.pin.length !== 6}>
+            {claimState === 'saving' ? 'Linking…' : 'Link request'}
+          </button>
+        </div>
+        {claimMessage && (
+          <p className={`claim-message ${claimState === 'error' ? 'is-error' : 'is-ok'}`}>{claimMessage}</p>
+        )}
+      </form>
 
       <div className="citizen-toolbar">
         <div className="citizen-tabs">
@@ -89,7 +150,7 @@ export default function MyRequests() {
                 <div className={`request-card-accent tone-${statusTone(request.status)}`} />
                 <div className="request-card-head">
                   <span className="mono-code">{request.requestCode}</span>
-                  <div>{request.priority === 'Urgent' && <span className="sos-tag">SOS</span>}</div>
+                  <div>{request.priority === 'Urgent' && <span className="sos-tag">SOS</span>}{request.isDemo && <DemoBadge />}</div>
                 </div>
                 <div className="request-card-title">
                   <h3>{TYPE_SHORT[request.emergencyType] || request.emergencyType}</h3>

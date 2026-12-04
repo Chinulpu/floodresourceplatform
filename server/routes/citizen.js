@@ -14,7 +14,7 @@ const {
   isOpenStatus,
 } = require('../lib/common');
 const { requireCitizen } = require('../lib/auth');
-const { createCitizenNotification, notifyOperatorActivity, notifyOperatorsOfSos } = require('../lib/notifications');
+const { createCitizenNotification, notifyOperatorActivity } = require('../lib/notifications');
 
 const router = express.Router();
 
@@ -93,6 +93,57 @@ function requestSummaryRow(requestId) {
 }
 
 router.use(requireCitizen);
+
+// Attach a guest SOS (created without an account) to the signed-in citizen.
+// The request code plus the 6-digit PIN issued at submission are both required,
+// so knowing a code alone is not enough to take over a request.
+router.post('/requests/claim', (req, res) => {
+  const parsed = z
+    .object({ code: z.string().trim().min(4).max(40), pin: z.string().trim().regex(/^\d{6}$/) })
+    .safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Enter the request ID and the 6-digit access PIN.' });
+  }
+
+  const request = db
+    .prepare('SELECT * FROM rescue_requests WHERE upper(request_code) = ?')
+    .get(parsed.data.code.toUpperCase());
+  if (!request) return res.status(404).json({ error: 'No request was found with that ID.' });
+  if (!request.is_guest) return res.status(409).json({ error: 'This request already belongs to an account.' });
+  if (request.access_pin !== parsed.data.pin) {
+    return res.status(401).json({ error: 'That access PIN does not match this request.' });
+  }
+
+  const claimedAt = nowIso();
+  db.prepare(
+    `UPDATE rescue_requests
+        SET citizen_id = ?, is_guest = 0, access_pin = NULL, claimed_at = ?, updated_at = ?
+      WHERE id = ?`,
+  ).run(req.user.id, claimedAt, claimedAt, request.id);
+
+  db.prepare(`
+    INSERT INTO request_status_history
+      (id, request_id, status, note, changed_by_type, changed_by, created_at, is_demo)
+    VALUES (?, ?, ?, ?, 'Citizen', ?, ?, 0)
+  `).run(
+    uid('hist_'),
+    request.id,
+    request.status,
+    'Guest request linked to a citizen account.',
+    req.user.name,
+    claimedAt,
+  );
+
+  createCitizenNotification({
+    citizenId: req.user.id,
+    requestId: request.id,
+    title: 'Rescue request added to your account',
+    message: `Request ${request.request_code} is now linked to your account. You can follow it under My requests.`,
+  });
+
+  const row = db.prepare('SELECT * FROM rescue_requests WHERE id = ?').get(request.id);
+  res.json({ request: camelizeRow({ ...row, claimedAt }) });
+});
 
 router.get('/summary', (req, res) => {
   const requests = db
@@ -220,9 +271,6 @@ router.post('/requests', upload.single('image'), (req, res) => {
     title: input.isSos ? 'SOS received' : 'Rescue request received',
     message: `Request ${requestCode} has been logged. Operators will verify it and assign help as soon as possible.`,
   });
-  if (input.isSos) {
-    notifyOperatorsOfSos({ requestId: id, requestCode, locationLabel: input.locationLabel });
-  }
   notifyOperatorActivity({
     type: 'new_request',
     requestId: id,

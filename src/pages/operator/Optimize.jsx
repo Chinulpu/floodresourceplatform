@@ -25,6 +25,7 @@ import {
 import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import {
+  DemoBadge,
   EmptyState,
   ErrorState,
   MissionPill,
@@ -182,6 +183,7 @@ export default function Optimize() {
         <div className="header-live-line">
           <span className="live-badge"><span /> HUMAN APPROVAL REQUIRED</span>
           <span>Capacity, stock and availability are re-validated on approval</span>
+          <DemoBadge />
         </div>
       </PageHeader>
 
@@ -246,7 +248,6 @@ export default function Optimize() {
                         <div className="recommendation-kicker">
                           <span className={`band-dot band-${String(clusterScoreBand(rec.score)).toLowerCase()}`} />
                           {rec.targetType === 'cluster' ? 'Demand cluster' : 'Isolated emergency'}
-                          {rec.sosCount > 0 && <span className="sos-tag">SOS FAST TRACK</span>}
                           <span>·</span>
                           <span>{clusterScoreBand(rec.score)} priority</span>
                         </div>
@@ -495,7 +496,7 @@ export default function Optimize() {
           maxLength={500}
           value={rejectReason}
           onChange={(event) => setRejectReason(event.target.value)}
-          placeholder="Add a reason for rejecting this proposal"
+          placeholder="e.g. Local team already responding, or priority will be re-assessed after reconnaissance."
         />
         <p className="modal-assurance"><AlertTriangle size={14} /> Rejection is recorded against the proposal for audit.</p>
       </Modal>

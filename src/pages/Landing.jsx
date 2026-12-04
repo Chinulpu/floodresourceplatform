@@ -18,7 +18,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { api } from '../api';
-import { Brand, ProgressBar, ThemeToggle } from '../components/UI';
+import { Brand, DemoBadge, ProgressBar, ThemeToggle } from '../components/UI';
 import { IndiaOverviewMap } from '../components/MapViews';
 import { formatNumber, relativeTime } from '../utils';
 
@@ -119,6 +119,7 @@ export default function Landing() {
                 <span className="signal-eyebrow"><Activity size={14} /> Operational demand signal</span>
                 <strong>Rescue priority queue</strong>
               </div>
+              <DemoBadge />
             </div>
             <IndiaOverviewMap zones={zones} height={186} />
             <div className="signal-zones">
@@ -158,7 +159,7 @@ export default function Landing() {
           <h2>From a citizen's call for help to a completed rescue.</h2>
           <p>
             Every step is connected to the live database and designed around real emergency operations,
-            with current request and response information.
+            not simulated screens.
           </p>
         </div>
         <div className="workflow-grid">
@@ -267,11 +268,12 @@ export default function Landing() {
           <div className="footer-links">
             <div><strong>Citizens</strong><Link to="/portal">Citizen portal</Link><Link to="/portal/new">Request rescue</Link></div>
             <div><strong>Operations</strong><Link to="/ops/login">Command centre</Link><Link to="/ops/map">Demand map</Link></div>
-            <div><strong>Emergency</strong><span>If in immediate danger, contact local emergency services.</span></div>
+            <div><strong>Emergency</strong><span>National emergency: 112</span><span>Disaster helpline: 1078</span></div>
           </div>
         </div>
         <div className="landing-footer-bottom">
-          <span>FloodGrid rescue coordination</span>
+          <span>© {new Date().getFullYear()} FloodGrid · Demonstration system</span>
+          <span>All seeded information is labelled DEMO DATA · India monsoon flood scenario</span>
         </div>
       </footer>
     </div>
